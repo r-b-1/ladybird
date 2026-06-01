@@ -16,13 +16,13 @@
 #include <LibJS/Runtime/TypedArray.h>
 #include <LibTextCodec/Decoder.h>
 #include <LibWeb/Bindings/ExceptionOrUtils.h>
-#include <LibWeb/Bindings/MainThreadVM.h>
 #include <LibWeb/DOMURL/URLSearchParams.h>
 #include <LibWeb/Fetch/Body.h>
 #include <LibWeb/Fetch/Infrastructure/HTTP.h>
 #include <LibWeb/Fetch/Infrastructure/HTTP/Bodies.h>
 #include <LibWeb/FileAPI/Blob.h>
 #include <LibWeb/FileAPI/File.h>
+#include <LibWeb/HTML/Scripting/Environments.h>
 #include <LibWeb/HTML/Scripting/TemporaryExecutionContext.h>
 #include <LibWeb/Infra/JSON.h>
 #include <LibWeb/MimeSniff/MimeType.h>
@@ -61,8 +61,7 @@ bool BodyMixin::body_used() const
 // https://fetch.spec.whatwg.org/#dom-body-arraybuffer
 WebIDL::ExceptionOr<GC::Ref<WebIDL::Promise>> BodyMixin::array_buffer() const
 {
-    auto& vm = Bindings::main_thread_vm();
-    auto& realm = *vm.current_realm();
+    auto& realm = HTML::relevant_realm(as_platform_object());
 
     // The arrayBuffer() method steps are to return the result of running consume body with this and
     // the following step given a byte sequence bytes:
@@ -76,8 +75,7 @@ WebIDL::ExceptionOr<GC::Ref<WebIDL::Promise>> BodyMixin::array_buffer() const
 // https://fetch.spec.whatwg.org/#dom-body-blob
 WebIDL::ExceptionOr<GC::Ref<WebIDL::Promise>> BodyMixin::blob() const
 {
-    auto& vm = Bindings::main_thread_vm();
-    auto& realm = *vm.current_realm();
+    auto& realm = HTML::relevant_realm(as_platform_object());
 
     // The blob() method steps are to return the result of running consume body with this and
     // the following step given a byte sequence bytes:
@@ -93,8 +91,7 @@ WebIDL::ExceptionOr<GC::Ref<WebIDL::Promise>> BodyMixin::blob() const
 // https://fetch.spec.whatwg.org/#dom-body-bytes
 WebIDL::ExceptionOr<GC::Ref<WebIDL::Promise>> BodyMixin::bytes() const
 {
-    auto& vm = Bindings::main_thread_vm();
-    auto& realm = *vm.current_realm();
+    auto& realm = HTML::relevant_realm(as_platform_object());
 
     // The bytes() method steps are to return the result of running consume body with this and
     // the following step given a byte sequence bytes:
@@ -110,8 +107,7 @@ WebIDL::ExceptionOr<GC::Ref<WebIDL::Promise>> BodyMixin::bytes() const
 // https://fetch.spec.whatwg.org/#dom-body-formdata
 WebIDL::ExceptionOr<GC::Ref<WebIDL::Promise>> BodyMixin::form_data() const
 {
-    auto& vm = Bindings::main_thread_vm();
-    auto& realm = *vm.current_realm();
+    auto& realm = HTML::relevant_realm(as_platform_object());
 
     // The formData() method steps are to return the result of running consume body with this and
     // the following steps given a byte sequence bytes:
@@ -151,8 +147,7 @@ WebIDL::ExceptionOr<GC::Ref<WebIDL::Promise>> BodyMixin::form_data() const
 // https://fetch.spec.whatwg.org/#dom-body-json
 WebIDL::ExceptionOr<GC::Ref<WebIDL::Promise>> BodyMixin::json() const
 {
-    auto& vm = Bindings::main_thread_vm();
-    auto& realm = *vm.current_realm();
+    auto& realm = HTML::relevant_realm(as_platform_object());
 
     // The json() method steps are to return the result of running consume body with this and parse JSON from bytes.
     // NOTE: The above method can reject with a SyntaxError.
@@ -164,8 +159,8 @@ WebIDL::ExceptionOr<GC::Ref<WebIDL::Promise>> BodyMixin::json() const
 // https://fetch.spec.whatwg.org/#dom-body-text
 WebIDL::ExceptionOr<GC::Ref<WebIDL::Promise>> BodyMixin::text() const
 {
-    auto& vm = Bindings::main_thread_vm();
-    auto& realm = *vm.current_realm();
+    auto& realm = HTML::relevant_realm(as_platform_object());
+    auto& vm = realm.vm();
 
     // The text() method steps are to return the result of running consume body with this and UTF-8 decode.
     return consume_body(realm, *this, GC::create_function(realm.heap(), [&vm](ByteBuffer bytes) -> WebIDL::ExceptionOr<JS::Value> {
