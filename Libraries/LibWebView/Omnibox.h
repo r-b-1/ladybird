@@ -13,6 +13,7 @@
 #include <AK/Variant.h>
 #include <AK/Vector.h>
 #include <LibWebView/Autocomplete.h>
+#include <LibWebView/Bang.h>
 #include <LibWebView/BrowsingSession.h>
 #include <LibWebView/Export.h>
 #include <LibWebView/URL.h>
@@ -292,6 +293,6 @@ using OmniboxDestination = Variant<Empty, OmniboxNavigation, OmniboxSearch, Omni
 
 // Where the text the omnibox committed goes. A search goes to the search engine, even for text that also reads as an
 // address, such as "setup.py" or "localhost:631", unless the user asked for an address with AppendTLD.
-WEBVIEW_API OmniboxDestination resolve_omnibox_destination(StringView text, OmniboxDestinationKind, Optional<SearchEngine> const&, AppendTLD);
+WEBVIEW_API OmniboxDestination resolve_omnibox_destination(StringView text, OmniboxDestinationKind, Optional<SearchEngine> const&, AppendTLD, ReadonlySpan<Bang> = {}, bool bangs_enabled = true);
 
 }

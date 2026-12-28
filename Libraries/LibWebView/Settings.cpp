@@ -191,6 +191,9 @@ void Settings::take_values(FFI::SettingsValues const& values, FFI::SettingsChang
     }
     if (changes.search_engine) {
         m_search_engine_settings = { .engine = {}, .suggestions = values.search_suggestions };
+        m_search_engine_settings.bangs_enabled = values.bangs_enabled;
+        for (auto const& bang : ReadonlySpan<FFI::FfiBang> { values.custom_bangs, values.custom_bang_count })
+            m_search_engine_settings.custom_bangs.append({ to_string(bang.keyword), to_string(bang.url) });
         m_search_engines.clear();
         for (auto const& engine : ReadonlySpan<FFI::FfiSearchEngine> { values.search_engines, values.search_engine_count }) {
             auto suggestions_url = engine.suggestions_url.length > 0 ? to_string(engine.suggestions_url) : Optional<String> {};

@@ -235,3 +235,112 @@ document.addEventListener("WebUIMessage", event => {
         renderEngineSettings();
     }
 });
+
+const bangsEnabled = document.querySelector("#bangs-enabled");
+const bangDialog = document.querySelector("#bang-dialog");
+const bangList = document.querySelector("#bang-list");
+const bangKeyword = document.querySelector("#bang-keyword");
+const bangURL = document.querySelector("#bang-url");
+const bangSave = document.querySelector("#bang-save");
+const bangCancel = document.querySelector("#bang-cancel");
+let editingBang = null;
+
+function clearBangForm() {
+    editingBang = null;
+    bangKeyword.value = "";
+    bangURL.value = "";
+    bangSave.textContent = "Add bang";
+    bangCancel.hidden = true;
+    bangKeyword.classList.remove("error");
+    bangURL.classList.remove("error");
+}
+
+function renderBangs() {
+    bangsEnabled.checked = SEARCH_ENGINE.bangsEnabled !== false;
+    bangList.replaceChildren();
+    const bangs = SEARCH_ENGINE.bangs || [];
+    if (!bangs.length) {
+        const empty = document.createElement("div");
+        empty.className = "dialog-list-item-placeholder";
+        empty.textContent = "No custom bangs added";
+        bangList.append(empty);
+    }
+    for (const bang of bangs) {
+        const item = document.createElement("div");
+        item.className = "dialog-list-item";
+        const label = document.createElement("span");
+        label.className = "dialog-list-item-label";
+        label.textContent = bang.keyword + " · " + bang.url;
+        const edit = document.createElement("button");
+        edit.className = "dialog-button";
+        edit.textContent = "Edit";
+        edit.addEventListener("click", () => {
+            editingBang = bang.keyword;
+            bangKeyword.value = bang.keyword;
+            bangURL.value = bang.url;
+            bangSave.textContent = "Save bang";
+            bangCancel.hidden = false;
+            bangKeyword.focus();
+        });
+        const remove = document.createElement("button");
+        remove.className = "dialog-button";
+        remove.textContent = "×";
+        remove.title = "Remove " + bang.keyword;
+        remove.addEventListener("click", () => {
+            if (editingBang === bang.keyword) clearBangForm();
+            ladybird.sendMessage("removeBang", bang.keyword);
+        });
+        item.append(label, edit, remove);
+        bangList.append(item);
+    }
+}
+
+function saveBang() {
+    bangKeyword.classList.remove("error");
+    bangURL.classList.remove("error");
+    const keyword = bangKeyword.value.trim().toLowerCase();
+    if (!/^!?[a-z0-9_-]{1,64}$/.test(keyword) ||
+        (SEARCH_ENGINE.bangs || []).some(bang => bang.keyword === keyword && keyword !== editingBang)) {
+        bangKeyword.classList.add("error");
+        return;
+    }
+    const url = ensureURLHasScheme(bangURL.value.trim());
+    try {
+        const parsed = new URL(url);
+        const authority = url.split("://")[1].split(/[/?#]/)[0];
+        if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password || authority.includes("%s"))
+            throw new Error("Invalid bang URL");
+    } catch {
+        bangURL.classList.add("error");
+        return;
+    }
+    ladybird.sendMessage("saveBang", { keyword, url, previousKeyword: editingBang });
+    clearBangForm();
+    bangKeyword.focus();
+}
+
+bangsEnabled.addEventListener("change", () => ladybird.sendMessage("setBangsEnabled", bangsEnabled.checked));
+bangSave.addEventListener("click", saveBang);
+bangCancel.addEventListener("click", clearBangForm);
+for (const field of [bangKeyword, bangURL]) {
+    field.addEventListener("keydown", event => {
+        if (event.key === "Enter") saveBang();
+    });
+}
+document.querySelector("#bang-close").addEventListener("click", () => bangDialog.close());
+document.querySelector("#bang-settings").addEventListener("click", () => { location.hash = "bangs"; });
+bangDialog.addEventListener("close", clearBangForm);
+registerDialogDeepLink({
+    hash: "bangs",
+    tab: "search",
+    dialog: bangDialog,
+    onOpen: () => {
+        renderBangs();
+        if (!bangDialog.open) bangDialog.showModal();
+        bangKeyword.focus();
+    },
+});
+document.addEventListener("WebUIMessage", event => {
+    if (event.detail.name === "loadSettings" && Object.hasOwn(event.detail.data, "searchEngine"))
+        renderBangs();
+});

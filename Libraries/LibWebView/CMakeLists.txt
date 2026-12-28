@@ -7,6 +7,7 @@ set(SOURCES
     AuthenticationStore.cpp
     BluetoothAdvertScanner.cpp
     Autocomplete.cpp
+    Bang.cpp
     AutocompleteMuxer.cpp
     AutocompleteRanker.cpp
     AutocompleteService.cpp

@@ -11,7 +11,7 @@ use libunicode_rust::idna::{ToAsciiOptions, idna_to_ascii_utf16};
 use serde_json::{Map, Value, json};
 
 use super::{
-    Appearance, AutoplayPolicy, BrowsingBehavior, CONFIG_VARIABLES, ColorTheme, ContentBlockerList, DnsServer,
+    Appearance, AutoplayPolicy, Bang, BrowsingBehavior, CONFIG_VARIABLES, ColorTheme, ContentBlockerList, DnsServer,
     DnsTransport, DraggedWidth, HorizontalTabMinWidthPreset, SearchEngine, ShowBookmarksBar, TabProcesses, TabSettings,
     ThemePreference, Values, VerticalTabsPosition, WindowSettings, canonical_content_blocking_host, default_languages,
     is_locale_available, parse_http_url, parse_url,
@@ -282,6 +282,32 @@ impl BrowsingBehavior {
     }
 }
 
+impl Bang {
+    pub fn from_json(json: &Value) -> Option<Self> {
+        let keyword = json.string("keyword")?.trim().to_ascii_lowercase();
+        let trigger = keyword.strip_prefix('!').unwrap_or(&keyword);
+        if trigger.is_empty() || trigger.len() > 64 || !trigger.bytes().all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c)) {
+            return None;
+        }
+        let url = json.string("url")?.trim();
+        // A query must not be able to change the scheme, host, credentials or port.
+        let (_, rest) = url.split_once("://")?;
+        let authority = rest.split(['/', '?', '#']).next()?;
+        if authority.is_empty() || authority.contains("%s") || authority.contains('\\') || url.chars().any(|c| c.is_ascii_control()) {
+            return None;
+        }
+        let parsed = parse_http_url(url)?;
+        if parsed.includes_credentials() {
+            return None;
+        }
+        Some(Self { keyword, url: url.to_owned() })
+    }
+
+    fn to_json(&self) -> Value {
+        json!({ "keyword": self.keyword, "url": self.url })
+    }
+}
+
 impl SearchEngine {
     pub fn from_json(json: &Value) -> Option<Self> {
         let is_template = |url: &str| url.contains("%s") && parse_http_url(url).is_some();
@@ -419,6 +445,10 @@ impl Values {
                 .string("engine")
                 .and_then(|name| self.search_engine_name(name));
             set(&mut self.search_suggestions, search_engine.bool("suggestions"));
+            set(&mut self.bangs_enabled, search_engine.bool("bangsEnabled"));
+            for bang in search_engine.array("bangs").filter_map(Bang::from_json) {
+                self.add_bang(bang);
+            }
         }
 
         if let Some(autoplay) = json.object("autoplay") {
@@ -568,6 +598,12 @@ impl Values {
         let custom_engines = self.custom_search_engines().iter().map(SearchEngine::to_json);
         if custom_engines.len() > 0 {
             search_engine["custom"] = custom_engines.collect();
+        }
+        if !self.bangs_enabled {
+            search_engine["bangsEnabled"] = false.into();
+        }
+        if !self.custom_bangs.is_empty() {
+            search_engine["bangs"] = self.custom_bangs.iter().map(Bang::to_json).collect();
         }
         insert("searchEngine", search_engine);
 

@@ -1146,6 +1146,22 @@
                         </div>
                     </div>
                 </div>
+                <h3 class="card-title">Bangs</h3>
+                <div class="card">
+                    <div class="card-body">
+                        <div class="card-group inline-container control-row">
+                            <label for="bangs-enabled">
+                                Enable address bar bangs
+                                <p class="description">Use !yt query to search YouTube directly, or create your own shortcuts.</p>
+                            </label>
+                            <input id="bangs-enabled" type="checkbox" switch />
+                        </div>
+                        <div class="card-group inline-container control-row">
+                            <label for="bang-settings">Custom bangs</label>
+                            <button id="bang-settings" class="secondary-button row-action">Manage…</button>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <div class="tab-panel" id="tab-browsing" data-title="Startup and browsing">
@@ -1688,6 +1704,34 @@
                 </div>
                 <div class="dialog-controls">
                     <button id="search-custom-add" class="primary-button">Add&nbsp;engine</button>
+                </div>
+            </div>
+        </dialog>
+
+        <dialog id="bang-dialog" closedby="any">
+            <div class="dialog-header">
+                <h3 class="dialog-title">Custom bangs</h3>
+                <button id="bang-close" class="close-button dialog-button" aria-label="Close">&times;</button>
+            </div>
+            <div class="dialog-body" style="height: 300px">
+                <p class="description">Enter a shortcut, such as gm, or use !yt to search YouTube. Custom bangs work locally.</p>
+                <div id="bang-list" class="dialog-list"></div>
+            </div>
+            <div class="dialog-form">
+                <div class="form-group">
+                    <label for="bang-keyword">Keyword</label>
+                    <input id="bang-keyword" type="text" placeholder="gm" spellcheck="false" />
+                </div>
+                <div class="form-group">
+                    <label for="bang-url">
+                        Destination URL
+                        <p class="description">Use %s for a search query, or enter a fixed URL for a website shortcut.</p>
+                    </label>
+                    <input id="bang-url" type="url" placeholder="https://mail.google.com/" spellcheck="false" />
+                </div>
+                <div class="dialog-controls">
+                    <button id="bang-save" class="primary-button">Add bang</button>
+                    <button id="bang-cancel" class="secondary-button" hidden>Cancel edit</button>
                 </div>
             </div>
         </dialog>

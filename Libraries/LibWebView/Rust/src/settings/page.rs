@@ -15,7 +15,7 @@ use serde_json::{Map, Value, json};
 use super::config_variables::{CONFIG_VARIABLES, ConfigVariable, ConfigVariableDefault, ConfigVariableId};
 use super::json::{self, Members, Named, integer};
 use super::{
-    Appearance, BrowsingBehavior, DEFAULT_NEW_TAB_PAGE_URL, DnsServer, SearchEngine, Settings, SettingsChanges,
+    Appearance, Bang, BrowsingBehavior, DEFAULT_NEW_TAB_PAGE_URL, DnsServer, SearchEngine, Settings, SettingsChanges,
     TabSettings, Values, parse_http_url, parse_url, warn,
 };
 use crate::ffi_bytes::FfiBytes;
@@ -413,6 +413,24 @@ impl SettingsPage {
                     && let Some(variable) = CONFIG_VARIABLES.iter().find(|variable| variable.name == name)
                 {
                     self.did_change(settings.change(|values| values.set_config_variable(variable.id, value)));
+                }
+            }
+            "setBangsEnabled" => self.set_bool(settings, data, |values, enabled| {
+                values.bangs_enabled = enabled;
+            }),
+            "saveBang" => {
+                if let Some(bang) = Bang::from_json(data) {
+                    self.did_change(settings.change(|values| {
+                        if let Some(previous) = data.string("previousKeyword") {
+                            values.custom_bangs.retain(|entry| entry.keyword != previous);
+                        }
+                        values.add_bang(bang);
+                    }));
+                }
+            }
+            "removeBang" => {
+                if let Some(keyword) = data.as_str() {
+                    self.did_change(settings.change(|values| values.custom_bangs.retain(|bang| bang.keyword != keyword)));
                 }
             }
             "addCustomSearchEngine" => {

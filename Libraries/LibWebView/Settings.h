@@ -23,6 +23,7 @@
 #include <LibWebCommon/WebView/BrowsingBehavior.h>
 #include <LibWebView/Forward.h>
 #include <LibWebView/Options.h>
+#include <LibWebView/Bang.h>
 #include <LibWebView/SearchEngine.h>
 
 namespace WebView::FFI {
@@ -135,6 +136,8 @@ struct TabSettings {
 struct SearchEngineSettings {
     Optional<SearchEngine> engine;
     bool suggestions { false };
+    bool bangs_enabled { true };
+    Vector<Bang> custom_bangs {};
 };
 
 template<typename Policy, Policy default_policy>
