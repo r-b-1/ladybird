@@ -1021,3 +1021,27 @@ fn other_messages_ask_the_browser_to_act() {
     );
     assert!(page.send("unknown", json!(null)).is_empty());
 }
+
+#[test]
+fn custom_bangs_are_validated_saved_edited_and_removed() {
+    let mut page = TestPage::new(false);
+    assert!(page.settings.values.bangs_enabled);
+    page.send("saveBang", json!({ "keyword": "GM", "url": "https://mail.google.com/" }));
+    page.send("saveBang", json!({ "keyword": "!yt", "url": "https://example.com/?q=%s" }));
+    for url in ["javascript:alert(1)", "file:///etc/passwd", "https://%s.example/", "https://user:password@example.com/", "https:///%s.example/"] {
+        page.send("saveBang", json!({ "keyword": "bad", "url": url }));
+    }
+    assert_eq!(page.settings.values.custom_bangs.len(), 2);
+    assert_eq!(page.settings.values.custom_bangs[0].keyword, "gm");
+    let restored = copy_of(&page.settings);
+    assert_eq!(restored.values.custom_bangs, page.settings.values.custom_bangs);
+
+    page.send("saveBang", json!({ "keyword": "mail", "url": "https://mail.google.com/", "previousKeyword": "gm" }));
+    assert!(!page.settings.values.custom_bangs.iter().any(|bang| bang.keyword == "gm"));
+    page.send("setBangsEnabled", json!(false));
+    assert!(!copy_of(&page.settings).values.bangs_enabled);
+    page.send("removeBang", json!("mail"));
+    assert_eq!(page.settings.values.custom_bangs.len(), 1);
+    page.send("setBangsEnabled", json!(true));
+    assert!(copy_of(&page.settings).values.bangs_enabled);
+}

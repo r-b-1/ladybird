@@ -615,7 +615,9 @@ LocationEdit::LocationEdit(QWidget* parent, WebView::Settings& settings, Nonnull
         auto ctrl_held = QApplication::keyboardModifiers() & Qt::ControlModifier;
         auto append_tld = ctrl_held ? WebView::AppendTLD::Yes : WebView::AppendTLD::No;
 
-        auto destination = WebView::resolve_omnibox_destination(input, destination_kind, m_settings.search_engine_settings().engine, append_tld);
+        auto const& search_settings = m_settings.search_engine_settings();
+        auto destination = WebView::resolve_omnibox_destination(input, destination_kind, search_settings.engine, append_tld,
+            search_settings.custom_bangs, search_settings.bangs_enabled);
         destination.visit(
             [&](auto const& destination) { set_url(destination.url); },
             [](WebView::OmniboxExternalURL const&) { },

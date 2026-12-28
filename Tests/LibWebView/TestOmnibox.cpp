@@ -2332,3 +2332,55 @@ TEST_CASE(completion_and_preview_show_the_decoded_address)
     EXPECT(harness.omnibox.select_next_suggestion());
     EXPECT_EQ(harness.display_text, "https://example.com/straße"sv);
 }
+
+TEST_CASE(bangs_resolve_locally)
+{
+    using WebView::resolve_bang;
+
+    EXPECT_EQ(resolve_bang("!yt cats & dogs"sv)->serialize(), "https://www.youtube.com/results?search_query=cats%20%26%20dogs"sv);
+    EXPECT_EQ(resolve_bang("cats !yt dogs"sv)->serialize(), "https://www.youtube.com/results?search_query=cats%20dogs"sv);
+    EXPECT_EQ(resolve_bang("cats !YT"sv)->serialize(), "https://www.youtube.com/results?search_query=cats"sv);
+    EXPECT_EQ(resolve_bang("!yt"sv)->serialize(), "https://www.youtube.com/"sv);
+    EXPECT_EQ(resolve_bang("!gh"sv)->serialize(), "https://github.com/"sv);
+    EXPECT(!resolve_bang("yt cats"sv).has_value());
+    EXPECT(!resolve_bang("!no-such-bang-123456"sv).has_value());
+    EXPECT(!resolve_bang("https://example.com/!yt"sv).has_value());
+}
+
+TEST_CASE(custom_bangs_and_direct_navigation)
+{
+    using WebView::AppendTLD;
+    using WebView::OmniboxDestinationKind;
+    Vector<WebView::Bang> bangs {
+        { "gm"_string, "https://mail.google.com/"_string },
+        { "ghp"_string, "https://github.com/example"_string },
+        { "!yt"_string, "https://example.com/search?q=%s"_string },
+        { "docs"_string, "https://example.com/docs?q=%s"_string },
+    };
+    EXPECT_EQ(WebView::resolve_bang(" GM "sv, bangs)->serialize(), "https://mail.google.com/"sv);
+    EXPECT_EQ(WebView::resolve_bang("ghp"sv, bangs)->serialize(), "https://github.com/example"sv);
+    EXPECT_EQ(WebView::resolve_bang("!yt hello"sv, bangs)->serialize(), "https://example.com/search?q=hello"sv);
+    EXPECT_EQ(WebView::resolve_bang("docs a/b?#"sv, bangs)->serialize(), "https://example.com/docs?q=a%2Fb%3F%23"sv);
+    EXPECT(!WebView::resolve_bang("gm extra words"sv, bangs).has_value());
+    EXPECT(!WebView::resolve_bang("send gm"sv, bangs).has_value());
+
+    auto destination = WebView::resolve_omnibox_destination("gm"sv, OmniboxDestinationKind::Search, {}, AppendTLD::No, bangs);
+    EXPECT_EQ(destination.get<WebView::OmniboxNavigation>().url.serialize(), "https://mail.google.com/"sv);
+    auto disabled = WebView::resolve_omnibox_destination("gm"sv, OmniboxDestinationKind::Search, {}, AppendTLD::No, bangs, false);
+    EXPECT_EQ(disabled.get<WebView::OmniboxNavigation>().url.serialize(), "about:settings#search"sv);
+}
+
+TEST_CASE(bangs_reject_unsafe_destinations)
+{
+    Vector<WebView::Bang> bangs {
+        { "bad"_string, "javascript:alert(1)"_string },
+        { "host"_string, "https://%s.example/"_string },
+        { "credentials"_string, "https://user:password@example.com/"_string },
+    };
+    EXPECT(!WebView::resolve_bang("bad"sv, bangs).has_value());
+    EXPECT(!WebView::resolve_bang("host hi"sv, bangs).has_value());
+    EXPECT(!WebView::resolve_bang("credentials"sv, bangs).has_value());
+    EXPECT(WebView::has_explicit_bang_token("query !y"sv));
+    EXPECT(WebView::has_explicit_bang_token("!"sv));
+    EXPECT(!WebView::has_explicit_bang_token("https://example.com/!yt"sv));
+}

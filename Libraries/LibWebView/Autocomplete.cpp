@@ -424,6 +424,20 @@ void Autocomplete::query_autocomplete_engine(AutocompleteQueryID query_id, Strin
 
     dbgln_if(WEBVIEW_HISTORY_DEBUG, "[History] Autocomplete query='{}' trimmed='{}'", m_query, m_trimmed_query);
 
+    auto const& bang_settings = m_host.autocomplete_settings().search_engine_settings();
+    if (bang_settings.bangs_enabled) {
+        if (auto bang = resolve_bang(m_trimmed_query, bang_settings.custom_bangs); bang.has_value()) {
+            m_remote_suggestions.clear();
+            m_local_query_complete = true;
+            m_remote_query_complete = true;
+            m_external_url_handler_query_complete = true;
+            auto suggestion = make_literal_url_suggestion(bang->serialize());
+            suggestion.title = MUST(String::formatted("Bang: {}", m_trimmed_query));
+            invoke_autocomplete_query_complete(query_id, { move(suggestion) }, AutocompleteResultKind::Final);
+            return;
+        }
+    }
+
     // Private windows may read normal-profile history but never write through this worker connection.
     m_host.autocomplete_service().query(m_service_client_id, query_id, m_trimmed_query, m_max_suggestions, move(additional_suggestions));
 
@@ -458,6 +472,11 @@ void Autocomplete::query_autocomplete_engine(AutocompleteQueryID query_id, Strin
     }
 
     auto const& settings = m_host.autocomplete_settings();
+    if (bang_settings.bangs_enabled && has_explicit_bang_token(m_trimmed_query)) {
+        m_remote_suggestions.clear();
+        m_remote_query_complete = true;
+        return;
+    }
     auto engine = settings.search_engine_settings().engine;
     if (!settings.search_engine_settings().suggestions || !engine.has_value() || !engine->suggestions_url.has_value()) {
         m_remote_suggestions.clear();

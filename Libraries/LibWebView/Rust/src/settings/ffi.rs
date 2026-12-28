@@ -55,6 +55,12 @@ pub struct SiteAutoplayPolicy {
 }
 
 #[repr(C)]
+pub struct FfiBang {
+    pub keyword: FfiBytes,
+    pub url: FfiBytes,
+}
+
+#[repr(C)]
 pub struct FfiSearchEngine {
     pub name: FfiBytes,
     pub query_url: FfiBytes,
@@ -138,6 +144,9 @@ pub struct SettingsValues {
     /// The built-in ones come first.
     pub search_engines: *const FfiSearchEngine,
     pub search_engine_count: usize,
+    pub bangs_enabled: bool,
+    pub custom_bangs: *const FfiBang,
+    pub custom_bang_count: usize,
     pub content_blocker_lists: *const FfiContentBlockerList,
     pub content_blocker_list_count: usize,
     pub content_blocker_disabled_sites: *const FfiBytes,
@@ -330,6 +339,10 @@ pub unsafe extern "C" fn webview_settings_read(
                 is_in_use: values.search_engine.as_ref() == Some(&engine.name),
             })
             .collect();
+        let custom_bangs: Vec<_> = values.custom_bangs.iter().map(|bang| FfiBang {
+            keyword: lend_text(&bang.keyword),
+            url: lend_text(&bang.url),
+        }).collect();
         let content_blocker_lists: Vec<_> = values
             .content_blocker_lists
             .iter()
@@ -376,6 +389,9 @@ pub unsafe extern "C" fn webview_settings_read(
             autoplay_policy_per_site_count: autoplay_policy_per_site.len(),
             search_engines: search_engines.as_ptr(),
             search_engine_count: search_engines.len(),
+            bangs_enabled: values.bangs_enabled,
+            custom_bangs: custom_bangs.as_ptr(),
+            custom_bang_count: custom_bangs.len(),
             content_blocker_lists: content_blocker_lists.as_ptr(),
             content_blocker_list_count: content_blocker_lists.len(),
             content_blocker_disabled_sites: disabled_sites.as_ptr(),

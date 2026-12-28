@@ -209,6 +209,12 @@ pub struct SearchEngine {
     pub suggestions_url: Option<String>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bang {
+    pub keyword: String,
+    pub url: String,
+}
+
 #[rustfmt::skip]
 const BUILTIN_SEARCH_ENGINES: [(&str, &str, Option<&str>); 11] = [
     ("Bing", "https://www.bing.com/search?q=%s", Some("https://www.bing.com/osjson.aspx?query=%s")),
@@ -294,6 +300,8 @@ pub struct Values {
     pub search_suggestions: bool,
     /// The built-in ones come first.
     pub search_engines: Vec<SearchEngine>,
+    pub bangs_enabled: bool,
+    pub custom_bangs: Vec<Bang>,
 
     pub autoplay_policy: AutoplayPolicy,
     pub autoplay_policy_per_site: Vec<(String, AutoplayPolicy)>,
@@ -352,6 +360,8 @@ impl Values {
                     suggestions_url: suggestions_url.map(str::to_owned),
                 })
                 .collect(),
+            bangs_enabled: true,
+            custom_bangs: Vec::new(),
             autoplay_policy: AutoplayPolicy::BlockAudio,
             autoplay_policy_per_site: Vec::new(),
             blocked_permissions: [false; PERMISSION_COUNT],
@@ -401,6 +411,11 @@ impl Values {
             index += 1;
             index <= BUILTIN_SEARCH_ENGINES.len() || engine.name != name
         });
+    }
+
+    pub fn add_bang(&mut self, bang: Bang) {
+        self.custom_bangs.retain(|existing| existing.keyword != bang.keyword);
+        self.custom_bangs.push(bang);
     }
 
     /// Returns the site to the policy for every site if there is none for it.
